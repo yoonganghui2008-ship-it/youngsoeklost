@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학교 분실물 앱</title>
+    <style>
+        /* 기본 레이아웃 (모바일 앱 스타일) */
+        body { margin: 0; background-color: #e9ecef; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 400px; height: 100vh; background: #ffffff; position: relative; overflow-x: hidden; overflow-y: auto; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        
+        /* 공통 헤더 */
+        .header { background: white; padding: 20px; font-size: 18px; font-weight: 800; border-bottom: 1px solid #f1f3f5; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+        .btn-back { background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; color: #495057; }
+        
+        /* 화면 전환 */
+        .screen { display: none; width: 100%; min-height: 100%; padding-bottom: 80px; }
+        .screen.active { display: block; }
+
+        /* 검색 및 필터 */
+        .search-container { padding: 15px 20px 5px 20px; }
+        .search-box { width: 100%; padding: 12px 40px 12px 15px; border: 1px solid #ced4da; border-radius: 10px; box-sizing: border-box; font-size: 14px; background: #f8f9fa url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="%23adb5bd" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>') no-repeat right 15px center; outline: none; }
+        .search-box:focus { border-color: #3b82f6; }
+        
+        .filter-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 10px 20px; scrollbar-width: none; }
+        .filter-scroll::-webkit-scrollbar { display: none; }
+        .filter-chip { padding: 8px 14px; border-radius: 20px; border: 1px solid #e9ecef; background: white; white-space: nowrap; cursor: pointer; font-size: 13px; font-weight: 600; color: #495057; transition: 0.2s; }
+        .filter-chip.active { background: #343a40; color: white; border-color: #343a40; }
+        .filter-chip.my-post { border-color: #3b82f6; color: #3b82f6; }
+        .filter-chip.my-post.active { background: #3b82f6; color: white; }
+
+        /* 리스트 아이템 (게시글 카드) */
+        .item-list { padding: 0 20px; display: flex; flex-direction: column; gap: 15px; }
+        .item-card { display: flex; padding: 15px; background: white; border-radius: 16px; cursor: pointer; gap: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #f1f3f5; transition: transform 0.2s; }
+        .item-card:active { transform: scale(0.98); }
+        .item-img { width: 85px; height: 85px; border-radius: 12px; background: #f8f9fa; object-fit: cover; }
+        .item-info { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+        .badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; width: fit-content; margin-bottom: 6px; }
+        .badge-lost { background: #ffe3e3; color: #fa5252; }
+        .badge-found { background: #d3f9d8; color: #2b8a3e; }
+        .item-title { font-size: 16px; font-weight: 700; margin: 0 0 6px 0; color: #212529; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        .item-date { font-size: 12px; color: #868e96; }
+
+        /* 글쓰기 & 상세 화면 폼 요소 */
+        .form-group { padding: 15px 20px; }
+        .form-label { font-size: 13px; font-weight: 700; color: #495057; margin-bottom: 8px; display: block; }
+        .form-input { width: 100%; padding: 14px; border: 1px solid #ced4da; border-radius: 10px; box-sizing: border-box; font-size: 15px; background: #f8f9fa; outline: none; transition: 0.2s; }
+        .form-input:focus { border-color: #3b82f6; background: white; }
+        textarea.form-input { height: 120px; resize: none; }
+        
+        /* 탭 버튼 (분실물/습득물 선택) */
+        .tab-group { display: flex; gap: 10px; padding: 0 20px 15px 20px; }
+        .tab-btn { flex: 1; padding: 14px; text-align: center; border-radius: 12px; border: 1px solid #ced4da; background: white; font-weight: 700; cursor: pointer; color: #adb5bd; transition: 0.2s; }
+        .tab-btn.active-lost { background: #fff5f5; border-color: #fa5252; color: #fa5252; }
+        .tab-btn.active-found { background: #ebfbee; border-color: #2b8a3e; color: #2b8a3e; }
+
+        /* 사진 업로드 박스 */
+        .upload-box { width: 100%; height: 160px; border: 2px dashed #adb5bd; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; background: #f8f9fa; color: #868e96; font-size: 14px; font-weight: 600; position: relative; overflow: hidden; }
+        .upload-box img { width: 100%; height: 100%; object-fit: cover; display: none; position: absolute; top: 0; left: 0; }
+
+        /* 하단 고정 버튼 & 플로팅 버튼 */
+        .btn-primary { width: 100%; padding: 16px; background: #3b82f6; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; }
+        .btn-primary:disabled { background: #adb5bd; }
+        .btn-delete { background: #fa5252; margin-top: 20px; }
+        
+        .fab { position: fixed; bottom: 30px; margin-left: 310px; width: 60px; height: 60px; border-radius: 30px; background: #3b82f6; color: white; font-size: 28px; font-weight: 300; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4); z-index: 100; border: none; }
+
+        /* 상세 화면 내용 */
+        .detail-img { width: 100%; height: 320px; object-fit: cover; background: #f8f9fa; }
+        .detail-content { padding: 25px 20px; }
+        .detail-desc { background: #f8f9fa; padding: 20px; border-radius: 12px; min-height: 100px; line-height: 1.6; font-size: 15px; color: #495057; margin-top: 15px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- ==================== [1] 메인 홈 화면 ==================== -->
+    <div id="HomeScreen" class="screen active">
+        <div class="header">
+            <span>🏫 우리학교 분실물</span>
+        </div>
+        
+        <!-- 검색창 -->
+        <div class="search-container">
+            <input type="text" id="SearchInput" class="search-box" placeholder="물건 이름, 내용을 검색해보세요" onkeyup="filterItems()">
+        </div>
+        
+        <!-- 카테고리 필터 -->
+        <div class="filter-scroll">
+            <div class="filter-chip active" id="TabAll" onclick="setFilter('all')">전체보기</div>
+            <div class="filter-chip" id="TabLost" onclick="setFilter('lost')">🚨 분실물</div>
+            <div class="filter-chip" id="TabFound" onclick="setFilter('found')">✨ 습득물</div>
+            <div class="filter-chip my-post" id="FilterMyPost" onclick="toggleMyPosts()">👤 내 글보기</div>
+        </div>
+
+        <!-- 리스트 출력 영역 -->
+        <div class="item-list" id="ItemList">
+            <div style="text-align: center; color: #adb5bd; padding: 60px 0; font-weight: 600;">데이터를 불러오는 중입니다...</div>
+        </div>
+
+        <!-- 플로팅 글쓰기 버튼 -->
+        <button class="fab" onclick="switchScreen('WriteScreen')">✍️</button>
+    </div>
+
+
+    <!-- ==================== [2] 글쓰기 화면 ==================== -->
+    <div id="WriteScreen" class="screen">
+        <div class="header">
+            <button class="btn-back" onclick="switchScreen('HomeScreen')">🔙</button>
+            <span>글쓰기</span>
+            <div style="width: 20px;"></div>
+        </div>
+
+        <div style="height: 15px;"></div>
+
+        <!-- 분실/습득 탭 -->
+        <div class="tab-group">
+            <div class="tab-btn active-lost" id="WriteTypeLost" onclick="setWriteType('lost')">🚨 잃어버렸어요</div>
+            <div class="tab-btn" id="WriteTypeFound" onclick="setWriteType('found')">✨ 주웠어요</div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">사진 첨부 (선택)</label>
+            <div class="upload-box" onclick="document.getElementById('FileInput').click()">
+                <span id="UploadPlaceholder">📷 터치해서 사진 올리기</span>
+                <img id="UploadPreview" src="">
+            </div>
+            <input type="file" id="FileInput" style="display: none;" accept="image/*" onchange="previewImage(event)">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">물건 종류</label>
+            <select id="WriteCategory" class="form-input">
+                <option value="지갑/소지품">💼 지갑/소지품</option>
+                <option value="전자기기">📱 전자기기</option>
+                <option value="의류">👕 의류</option>
+                <option value="기타">📦 기타</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">물건 이름</label>
+            <input type="text" id="WriteTitle" class="form-input" placeholder="예: 검은색 나이키 지갑">
+        </div>
+        
+        <div class="form-group">
+            <label class="form-label">발생 날짜</label>
+            <input type="date" id="WriteDate" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">상세 설명</label>
+            <textarea id="WriteDesc" class="form-input" placeholder="잃어버린/주운 장소나 물건의 특징을 자세히 적어주세요."></textarea>
+        </div>
+
+        <div class="form-group" style="margin-top: 10px;">
+            <button class="btn-primary" onclick="submitPost()" id="SubmitBtn">등록 완료하기</button>
+        </div>
+    </div>
+
+
+    <!-- ==================== [3] 상세 보기 화면 ==================== -->
+    <div id="DetailScreen" class="screen">
+        <div class="header">
+            <button class="btn-back" onclick="switchScreen('HomeScreen')">🔙</button>
+            <span>상세 내용</span>
+            <div style="width: 20px;"></div>
+        </div>
+        
+        <img id="DetailImg" class="detail-img" src="">
+        
+        <div class="detail-content">
+            <div id="DetailBadge" class="badge"></div>
+            <div style="color: #3b82f6; font-size: 13px; font-weight: 800; margin-bottom: 8px;" id="DetailCategory"></div>
+            <h2 id="DetailTitle" style="margin: 0 0 12px 0; font-size: 22px; color: #212529;"></h2>
+            <div style="color: #868e96; font-size: 13px; font-weight: 500;">📅 일자: <span id="DetailDate"></span></div>
+            
+            <div class="detail-desc" id="DetailDesc"></div>
+            
+            <!-- 내 글일 때만 나타나는 삭제 버튼 -->
+            <button id="BtnDelete" class="btn-primary btn-delete" onclick="deletePost()" style="display: none;">🗑️ 이 글 삭제하기</button>
+        </div>
+    </div>
+
+</div>
+
+<!-- ==================== 파이어베이스 & 자바스크립트 기능 ==================== -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+    // 🔥 [중요] 여기에 파이어베이스 설정 6줄을 넣으세요!
+    const firebaseConfig = {
+  apiKey: "AIzaSyBulo8qziH2Ftk07Vot7eDIrOssoH8UHZI",
+  authDomain: "youngseok-lost.firebaseapp.com",
+  projectId: "youngseok-lost",
+  storageBucket: "youngseok-lost.firebasestorage.app",
+  messagingSenderId: "743694062245",
+  appId: "1:743694062245:web:05d6583f01f2e8f999334c"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    // 내 글 판별용 로컬 ID 생성
+    if (!localStorage.getItem('my_user_id')) { localStorage.setItem('my_user_id', 'user_' + Math.random().toString(36).substr(2, 9)); }
+    const MY_ID = localStorage.getItem('my_user_id');
+
+    let allItems = [];
+    let currentFilter = 'all'; // all, lost, found
+    let isMyPostsOnly = false;
+    let currentDetailId = '';
+    let writeType = 'lost';
+    let selectedImageFile = null;
+
+    // 🔄 화면 전환 함수
+    window.switchScreen = function(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        if(screenId === 'WriteScreen') document.getElementById('WriteDate').valueAsDate = new Date();
+    };
+
+    // 📡 파이어베이스 실시간 데이터 불러오기
+    onSnapshot(query(collection(db, "school_items"), orderBy("createdAt", "desc")), (snapshot) => {
+        allItems = [];
+        snapshot.forEach((doc) => allItems.push({ id: doc.id, ...doc.data() }));
+        filterItems();
+    });
+
+    // 🔍 검색 및 필터 기능
+    window.setFilter = function(type) {
+        currentFilter = type;
+        document.getElementById('TabAll').classList.toggle('active', type === 'all');
+        document.getElementById('TabLost').classList.toggle('active', type === 'lost');
+        document.getElementById('TabFound').classList.toggle('active', type === 'found');
+        filterItems();
+    };
+
+    window.toggleMyPosts = function() {
+        isMyPostsOnly = !isMyPostsOnly;
+        document.getElementById('FilterMyPost').classList.toggle('active', isMyPostsOnly);
+        filterItems();
+    };
+
+    window.filterItems = function() {
+        const searchText = document.getElementById('SearchInput').value.toLowerCase();
+        let filtered = allItems.filter(item => {
+            const matchFilter = currentFilter === 'all' || item.type === currentFilter;
+            const matchSearch = item.title.toLowerCase().includes(searchText) || item.desc.toLowerCase().includes(searchText);
+            const matchMyPost = !isMyPostsOnly || item.authorId === MY_ID;
+            return matchFilter && matchSearch && matchMyPost;
+        });
+
+        const listDiv = document.getElementById('ItemList');
+        if(filtered.length === 0) { 
+            listDiv.innerHTML = '<div style="text-align:center; padding: 60px 0; color:#adb5bd; font-weight:600;">등록된 글이 없습니다.</div>'; 
+            return; 
+        }
+
+        listDiv.innerHTML = '';
+        filtered.forEach(item => {
+            const isLost = item.type === 'lost';
+            listDiv.innerHTML += `
+                <div class="item-card" onclick="openDetail('${item.id}')">
+                    <img src="${item.imageUrl}" class="item-img" onerror="this.src='https://via.placeholder.com/150?text=No+Photo'">
+                    <div class="item-info">
+                        <span class="badge ${isLost ? 'badge-lost' : 'badge-found'}">${isLost ? '🚨 분실물' : '✨ 습득물'}</span>
+                        <h3 class="item-title">${item.title}</h3>
+                        <div class="item-date">${item.date} | ${item.category}</div>
+                    </div>
+                </div>
+            `;
+        });
+    };
+
+    // 📖 상세 보기 및 삭제 기능
+    window.openDetail = function(id) {
+        const item = allItems.find(i => i.id === id);
+        currentDetailId = id;
+        document.getElementById('DetailImg').src = item.imageUrl;
+        document.getElementById('DetailCategory').innerText = item.category;
+        document.getElementById('DetailTitle').innerText = item.title;
+        document.getElementById('DetailDate').innerText = item.date;
+        document.getElementById('DetailDesc').innerText = item.desc;
+        
+        const badge = document.getElementById('DetailBadge');
+        badge.className = `badge ${item.type === 'lost' ? 'badge-lost' : 'badge-found'}`;
+        badge.innerText = item.type === 'lost' ? '🚨 분실물' : '✨ 습득물';
+        
+        document.getElementById('BtnDelete').style.display = (item.authorId === MY_ID) ? 'block' : 'none';
+        switchScreen('DetailScreen');
+    };
+
+    window.deletePost = async function() {
+        if(confirm("정말로 이 글을 삭제하시겠습니까?")) {
+            await deleteDoc(doc(db, "school_items", currentDetailId));
+            alert("삭제가 완료되었습니다.");
+            switchScreen('HomeScreen');
+        }
+    };
+
+    // 📝 글쓰기 탭 전환
+    window.setWriteType = function(type) {
+        writeType = type;
+        document.getElementById('WriteTypeLost').className = `tab-btn ${type === 'lost' ? 'active-lost' : ''}`;
+        document.getElementById('WriteTypeFound').className = `tab-btn ${type === 'found' ? 'active-found' : ''}`;
+    };
+
+    // 📸 사진 업로드 미리보기
+    window.previewImage = function(event) {
+        selectedImageFile = event.target.files[0];
+        if (selectedImageFile) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('UploadPreview').src = e.target.result;
+                document.getElementById('UploadPreview').style.display = 'block';
+                document.getElementById('UploadPlaceholder').style.display = 'none';
+            };
+            reader.readAsDataURL(selectedImageFile);
+        }
+    };
+
+    // 🚀 파이어베이스로 데이터 전송
+    window.submitPost = async function() {
+        const category = document.getElementById('WriteCategory').value;
+        const title = document.getElementById('WriteTitle').value;
+        const date = document.getElementById('WriteDate').value;
+        const desc = document.getElementById('WriteDesc').value;
+        const btn = document.getElementById('SubmitBtn');
+
+        if(!title || !date || !desc) { alert("물건 이름, 날짜, 설명을 모두 입력해주세요!"); return; }
+        
+        btn.innerText = "업로드 중입니다...";
+        btn.disabled = true;
+
+        try {
+            let imageUrl = "https://via.placeholder.com/400x300?text=No+Photo";
+            if (selectedImageFile && firebaseConfig.apiKey !== "YOUR_API_KEY") {
+                const storageRef = ref(storage, `images/${Date.now()}_${selectedImageFile.name}`);
+                await uploadBytes(storageRef, selectedImageFile);
+                imageUrl = await getDownloadURL(storageRef);
+            }
+            
+            await addDoc(collection(db, "school_items"), {
+                type: writeType, category, title, date, desc, imageUrl, authorId: MY_ID, createdAt: new Date()
+            });
+
+            alert("성공적으로 등록되었습니다!");
+            
+            // 입력창 초기화
+            document.getElementById('WriteTitle').value = '';
+            document.getElementById('WriteDesc').value = '';
+            document.getElementById('UploadPreview').style.display = 'none';
+            document.getElementById('UploadPlaceholder').style.display = 'block';
+            selectedImageFile = null;
+            
+            btn.innerText = "등록 완료하기";
+            btn.disabled = false;
+            switchScreen('HomeScreen');
+            
+        } catch (error) {
+            alert("오류가 발생했습니다. 파이어베이스 설정을 확인해주세요.");
+            console.error(error);
+            btn.innerText = "등록 완료하기";
+            btn.disabled = false;
+        }
+    };
+</script>
+
+</body>
+</html>
